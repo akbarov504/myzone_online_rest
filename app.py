@@ -74,6 +74,9 @@ DEBUG = _env_bool("DEBUG", False)
 app.config.update(
     DEBUG=DEBUG,
 
+    # Flask-RESTful JWT xatolarini 500 ga aylantirmasligi uchun (yaroqsiz/eski token -> 401)
+    PROPAGATE_EXCEPTIONS=True,
+
     # Security (hammasi environment orqali)
     SECRET_KEY=_env_required("SECRET_KEY"),
     JWT_SECRET_KEY=_env_required("JWT_SECRET_KEY"),
@@ -151,6 +154,19 @@ socketio = SocketIO(
 db.init_app(app)
 bcrypt.init_app(app)
 jwt.init_app(app)
+
+# Yaroqsiz / eskirgan / yo'q token -> doim 401 (frontend login sahifasiga yo'naltirishi uchun)
+@jwt.invalid_token_loader
+def _invalid_token(reason):
+    return {"message": "Invalid token", "result": None, "status_code": 401}, 401
+
+@jwt.unauthorized_loader
+def _missing_token(reason):
+    return {"message": "Authorization token is missing", "result": None, "status_code": 401}, 401
+
+@jwt.expired_token_loader
+def _expired_token(jwt_header, jwt_payload):
+    return {"message": "Token has expired", "result": None, "status_code": 401}, 401
 migrate.init_app(app, db)
 
 # ============================================================
