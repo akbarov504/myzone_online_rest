@@ -11,9 +11,8 @@ docker compose logs -f app
 ```
 Server: `http://localhost:8080`, health: `/health`, Swagger: `/apidocs`.
 
-Host'dagi PostgreSQL ga ulanish uchun `DATABASE_URL` da `host.docker.internal` ishlating.
-Postgres Docker tarmog'idan ulanishga ruxsat berishi kerak: `listen_addresses` (postgresql.conf)
-va `pg_hba.conf` da docker subnet (masalan `172.16.0.0/12`) uchun qator.
+Konteyner `network_mode: host` bilan ishlaydi, shuning uchun serverdagi PostgreSQL ga
+`DATABASE_URL` da `127.0.0.1` orqali ulaning (Docker tarmog'i uchun maxsus sozlash shart emas).
 
 ## Kunlik cron (active_term kamaytirish)
 ```bash
