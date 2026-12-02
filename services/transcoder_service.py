@@ -1,13 +1,18 @@
 import re
 import os
+import logging
 from pathlib import Path
 from google.cloud.video import transcoder_v1
 from google.cloud.video.transcoder_v1.types import Job, JobConfig
 
-PROJECT_ID = "kamronlessonbot"
-LOCATION = "us-central1"
-OUTPUT_BUCKET = "kamronlessonbot.appspot.com"
+logger = logging.getLogger(__name__)
 
+PROJECT_ID = os.getenv("TRANSCODER_PROJECT_ID", "kamronlessonbot")
+LOCATION = os.getenv("TRANSCODER_LOCATION", "us-central1")
+OUTPUT_BUCKET = os.getenv("TRANSCODER_OUTPUT_BUCKET", "kamronlessonbot.appspot.com")
+
+# GOOGLE_APPLICATION_CREDENTIALS env orqali beriladi (Docker: mounted fayl),
+# aks holda loyiha ildizidagi fayl ishlatiladi.
 CREDENTIALS_PATH = Path(__file__).parent.parent.joinpath("transcoder_service_account.json")
 
 os.environ.setdefault("GOOGLE_APPLICATION_CREDENTIALS", str(CREDENTIALS_PATH))
@@ -116,9 +121,8 @@ def create_transcode_job(input_uri: str, lesson_id: int) -> str:
 
 def get_job_status(job_name: str) -> str:
     job = client.get_job(name=job_name)
-    print(f"[transcoder service] job_name={job_name}, state={job.state.name}")
+    logger.info("transcoder job=%s state=%s", job_name, job.state.name)
     return job.state.name  # PENDING / RUNNING / SUCCEEDED / FAILED
 
 def hls_master_url(lesson_id: int) -> str:
-    print(f"[transcoder service] lesson_id={lesson_id}")
     return f"https://storage.googleapis.com/{OUTPUT_BUCKET}/my-zone-online/transcoder_lesson/{lesson_id}/master.m3u8"

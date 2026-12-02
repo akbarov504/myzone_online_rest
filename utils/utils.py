@@ -1,3 +1,8 @@
+import os
+import logging
+
+logger = logging.getLogger(__name__)
+
 def get_response(message, result, status_code):
     _ = {
         "message": message,
@@ -11,18 +16,28 @@ def super_admin_create():
     from models.user import User
     from models.type import Type
 
-    found_type = Type.query.filter_by(title="ALL").first()
-    if not found_type:
+    all_type = Type.query.filter_by(title="ALL").first()
+    if not all_type:
         all_type = Type("ALL", "All courses are available to view.")
         db.session.add(all_type)
         db.session.commit()
-        print("Successfully created ALL type, Akbarov.")
-    
-    found_user = User.query.filter_by(username="akbarov504", phone_number="+998909380018").first()
+        logger.info("Created ALL type")
+
+    # Super admin ma'lumotlari environment orqali beriladi.
+    # SUPER_ADMIN_PASSWORD berilmasa, super admin avtomatik yaratilmaydi.
+    password = os.getenv("SUPER_ADMIN_PASSWORD")
+    if not password:
+        return None
+
+    username = os.getenv("SUPER_ADMIN_USERNAME", "akbarov504")
+    phone_number = os.getenv("SUPER_ADMIN_PHONE", "+998909380018")
+    full_name = os.getenv("SUPER_ADMIN_FULL_NAME", "Akbarov Akbar")
+
+    found_user = User.query.filter_by(username=username).first()
     if not found_user:
-        super_admin = User("Akbarov Akbar", "+998909380018", "akbarov504", "12345678", "ADMIN", 9999, all_type.id)
+        super_admin = User(full_name, phone_number, username, password, "ADMIN", 9999, all_type.id)
         db.session.add(super_admin)
         db.session.commit()
-        print("Sucessfully created superuser, Akbarov.")
+        logger.info("Created super admin %s", username)
 
     return None

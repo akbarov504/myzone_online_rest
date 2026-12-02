@@ -1,0 +1,22 @@
+# Faqat backend. PostgreSQL docker ichida EMAS: u serverdagi (yoki tashqi) DB ga DATABASE_URL orqali ulanadi.
+services:
+  app:
+    build: .
+    container_name: my-zone-online-backend
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      GOOGLE_APPLICATION_CREDENTIALS: /secrets/transcoder_service_account.json
+    ports:
+      - "8080:8080"
+    volumes:
+      # Google service account fayli image ichiga kirmaydi, serverdan ulanadi
+      - ./transcoder_service_account.json:/secrets/transcoder_service_account.json:ro
+    # Host mashinadagi PostgreSQL ga "host.docker.internal" nomi bilan ulanish uchun (Linux uchun ham)
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"

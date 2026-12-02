@@ -4,21 +4,27 @@
 from gevent import monkey
 monkey.patch_all()
 
+# psycopg2 ni gevent bilan hamkor qilish (aks holda DB so'rovi butun serverni bloklaydi)
+from psycogreen.gevent import patch_psycopg
+patch_psycopg()
+
 # ============================================================
 # STANDARD IMPORTS
 # ============================================================
+import os
 import logging
+from dotenv import load_dotenv
 from flask import Flask
 from flask_cors import CORS
 from flasgger import Swagger
-from flask_limiter import Limiter
-from flask_limiter.util import get_remote_address
 from flask_socketio import SocketIO
 
 # ============================================================
 # APP EXTENSIONS
 # ============================================================
-from models import db, bcrypt, jwt, migrate
+load_dotenv()
+
+from models import db, bcrypt, jwt, migrate, limiter
 from utils.utils import super_admin_create
 
 # ============================================================
@@ -54,25 +60,43 @@ app = Flask(__name__)
 # ============================================================
 # CONFIGURATION
 # ============================================================
-app.config.update(
-    DEBUG=True,
+def _env_bool(name, default=False):
+    return os.getenv(name, str(default)).strip().lower() in ("1", "true", "yes", "on")
 
-    # Security
-    SECRET_KEY="dhq34155kjnjhjbu23uy545",
-    JWT_SECRET_KEY="dfgsk43jkh3kj4jhv23jdfw4jkh34kjh",
-    JWT_ACCESS_TOKEN_EXPIRES=10800,
+def _env_required(name):
+    value = os.getenv(name)
+    if not value:
+        raise RuntimeError(f"Environment variable {name} is required (see .env.example)")
+    return value
+
+DEBUG = _env_bool("DEBUG", False)
+
+app.config.update(
+    DEBUG=DEBUG,
+
+    # Security (hammasi environment orqali)
+    SECRET_KEY=_env_required("SECRET_KEY"),
+    JWT_SECRET_KEY=_env_required("JWT_SECRET_KEY"),
+    JWT_ACCESS_TOKEN_EXPIRES=int(os.getenv("JWT_ACCESS_TOKEN_EXPIRES", "10800")),
 
     # Database
-    SQLALCHEMY_DATABASE_URI="postgresql://akbarov:akbarov@127.0.0.1:5432/my_zone_online_db",
+    SQLALCHEMY_DATABASE_URI=_env_required("DATABASE_URL"),
     SQLALCHEMY_TRACK_MODIFICATIONS=False,
-
-    # DEBUG: SQL ko‘rish uchun (prod’da o‘chiriladi)
-    SQLALCHEMY_ECHO=True,
+    SQLALCHEMY_ECHO=_env_bool("SQLALCHEMY_ECHO", False),
+    SQLALCHEMY_ENGINE_OPTIONS={
+        "pool_pre_ping": True,   # o'lgan ulanishni so'rovdan oldin tekshiradi
+        "pool_recycle": 280,     # eskirgan ulanishlarni yangilaydi
+        "pool_size": int(os.getenv("DB_POOL_SIZE", "10")),
+        "max_overflow": int(os.getenv("DB_MAX_OVERFLOW", "20")),
+        "pool_timeout": 30,
+    },
 
     # Rate limit
     RATELIMIT_HEADERS_ENABLED=True,
     RATELIMIT_STRATEGY="moving-window",
 )
+
+CORS_ORIGINS = [o.strip() for o in os.getenv("CORS_ORIGINS", "*").split(",") if o.strip()]
 
 # ============================================================
 # LOGGING
@@ -99,25 +123,21 @@ Swagger(app, template={
 # ============================================================
 CORS(
     app,
-    resources={r"/*": {"origins": "*"}},
+    resources={r"/*": {"origins": CORS_ORIGINS}},
     supports_credentials=True
 )
 
 # ============================================================
 # RATE LIMITER
 # ============================================================
-Limiter(
-    app=app,
-    key_func=get_remote_address,
-    default_limits=["600 per hour"]
-)
+limiter.init_app(app)
 
 # ============================================================
 # SOCKET.IO INITIALIZATION (YAGONA INSTANCE)
 # ============================================================
 socketio = SocketIO(
     app,
-    cors_allowed_origins="*",
+    cors_allowed_origins=CORS_ORIGINS if CORS_ORIGINS != ["*"] else "*",
     async_mode="gevent",
     logger=False,
     engineio_logger=False,
@@ -185,17 +205,16 @@ def health():
 # MAIN ENTRY POINT
 # ============================================================
 if __name__ == "__main__":
-    print("\n" + "=" * 60)
-    print("🚀 MY ZONE ONLINE BACKEND IS STARTING")
-    print("=" * 60)
-    print("🌐 API      → http://0.0.0.0:8080")
-    print("📡 SOCKET   → ws://0.0.0.0:8080")
-    print("=" * 60 + "\n")
+    from pollings.transcoder_polling import resume_pending_transcodes
+    resume_pending_transcodes(app)
+
+    port = int(os.getenv("PORT", "8080"))
+    app.logger.info("My Zone Online backend starting on 0.0.0.0:%s", port)
 
     socketio.run(
         app,
         host="0.0.0.0",
-        port=8080,
-        debug=True,
-        use_reloader=False,   # ❗️❗️ SHART (AKS HOLDA DB YOZILMAYDI)
+        port=port,
+        debug=DEBUG,
+        use_reloader=False,   # SHART (aks holda DB yozilmay qoladi)
     )

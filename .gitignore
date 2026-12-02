@@ -1,0 +1,9 @@
+migrations/
+venv/
+.env
+.DS_Store
+__pycache__/
+*.pyc
+service_account.json
+transcoder_service_account.json
+secrets/

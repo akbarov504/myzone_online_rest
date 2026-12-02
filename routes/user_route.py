@@ -3,6 +3,7 @@ from flask import Blueprint
 from utils.utils import get_response
 from utils.decorators import role_required
 from flask_bcrypt import generate_password_hash
+from flask_jwt_extended import get_jwt_identity
 from flask_restful import Api, Resource, reqparse
 
 from models.user import User
@@ -42,6 +43,12 @@ user_update_parse.add_argument("type_id", type=int)
 user_update_parse.add_argument("is_active", type=bool)
 user_update_parse.add_argument("open_lesson_count", type=int)
 
+VALID_ROLES = ("ADMIN", "TEACHER", "STUDENT", "SUPPORT", "OPERATOR")
+STAFF_ROLES = ("ADMIN", "OPERATOR")
+
+def _current_user():
+    return User.query.filter_by(username=get_jwt_identity()).first()
+
 user_bp = Blueprint("user", __name__, url_prefix="/api/user")
 api = Api(user_bp)
 
@@ -75,6 +82,10 @@ class UserResource(Resource):
         user = User.query.filter_by(id=user_id).first()
         if not user:
             return get_response("User not found", None, 404), 404
+
+        current_user = _current_user()
+        if current_user.role == "STUDENT" and current_user.id != user.id:
+            return get_response("Permission denied", None, 403), 403
         
         open_lesson_count = 1
         found_lesson_test_progress = LessonTestProgress.query.filter_by(student_id=user.id, is_completed=False).first()
@@ -201,6 +212,11 @@ class UserResource(Resource):
         found_user = User.query.filter_by(id=user_id).first()
         if not found_user:
             return get_response("User not found", None, 404), 404
+
+        current_user = _current_user()
+        is_staff = current_user.role in STAFF_ROLES
+        if not is_staff and current_user.id != found_user.id:
+            return get_response("Permission denied", None, 403), 403
         
         data = user_update_parse.parse_args()
         full_name = data.get('full_name', None)
@@ -212,6 +228,24 @@ class UserResource(Resource):
         type_id = data.get('type_id', None)
         is_active = data.get('is_active', None)
         open_lesson_count = data.get('open_lesson_count', None)
+
+        # Oddiy user faqat o'z profilini (ism, telefon, username, parol) o'zgartira oladi
+        if not is_staff and any(v is not None for v in (role, active_term, type_id, is_active, open_lesson_count)):
+            return get_response("Permission denied", None, 403), 403
+
+        if role is not None:
+            if role not in VALID_ROLES:
+                return get_response("Invalid role", None, 400), 400
+            if (role == "ADMIN" or found_user.role == "ADMIN") and current_user.role != "ADMIN":
+                return get_response("Permission denied", None, 403), 403
+
+        if phone_number is not None and phone_number != found_user.phone_number:
+            if User.query.filter(User.phone_number == phone_number, User.id != found_user.id).first():
+                return get_response("Phone Number already exists", None, 400), 400
+        if username is not None and username != found_user.username:
+            if User.query.filter(User.username == username, User.id != found_user.id).first():
+                return get_response("Username already exists", None, 400), 400
+
         if full_name is not None:
             found_user.full_name = full_name
         if phone_number is not None:
@@ -336,6 +370,16 @@ class UserListCreateResource(Resource):
         access = data['access']
         open_lesson_count = data['open_lesson_count']
         discount = data.get('discount') or 0
+
+        if role not in VALID_ROLES:
+            return get_response("Invalid role", None, 400), 400
+
+        # ADMIN rolini faqat ADMIN bera oladi; STUDENT dan boshqa rollarni ADMIN yoki OPERATOR
+        current_user = _current_user()
+        if role == "ADMIN" and current_user.role != "ADMIN":
+            return get_response("Permission denied", None, 403), 403
+        if role != "STUDENT" and current_user.role not in STAFF_ROLES:
+            return get_response("Permission denied", None, 403), 403
 
         user = User.query.filter_by(phone_number=phone_number).first()
         if user:

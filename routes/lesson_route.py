@@ -1,6 +1,7 @@
+import logging
 from models import db
 from datetime import date
-from flask import Blueprint
+from flask import Blueprint, current_app
 from models.user import User
 from models.lesson import Lesson
 from utils.utils import get_response
@@ -13,6 +14,8 @@ from models.lesson_test_progress import LessonTestProgress
 from models.module_test_progress import ModuleTestProgress
 from pollings.transcoder_polling import poll_transcode_job
 from services.transcoder_service import (firebase_url_to_gcs_uri, create_transcode_job)
+
+logger = logging.getLogger(__name__)
 
 lesson_create_parse = reqparse.RequestParser()
 lesson_create_parse.add_argument("title", type=str, required=True, help="Title cannot be blank")
@@ -362,13 +365,12 @@ class LessonListCreateResource(Resource):
             job_name = create_transcode_job(gcs_input_uri, new_lesson.id)
             new_lesson.transcode_job_name = job_name
             db.session.commit()
-            print(f"[transcoder] job yaratildi: lesson_id={new_lesson.id}, job_name={job_name}")
-            from app import app
-            poll_transcode_job(app, new_lesson.id, job_name)
+            logger.info("transcoder job created: lesson_id=%s job_name=%s", new_lesson.id, job_name)
+            poll_transcode_job(current_app._get_current_object(), new_lesson.id, job_name)
         except Exception as e:
             new_lesson.transcode_status = "FAILED"
             db.session.commit()
-            print(f"[transcoder] job yaratishda xato: {e}")
+            logger.exception("transcoder job creation failed: lesson_id=%s", new_lesson.id)
           
         return get_response("Successfully created lesson", new_lesson.id, 200), 200
 

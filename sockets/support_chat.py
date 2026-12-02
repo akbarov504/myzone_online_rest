@@ -1,3 +1,4 @@
+import logging
 from sqlalchemy import func
 from flask_socketio import emit, join_room, leave_room
 from flask_jwt_extended import decode_token
@@ -7,6 +8,8 @@ from models import db
 from models.user import User
 from models.support_ticket import SupportTicket
 from models.support_message import SupportMessage
+
+logger = logging.getLogger(__name__)
 
 
 def register_socket_handlers(socketio):
@@ -284,7 +287,7 @@ def register_socket_handlers(socketio):
                 join_room(f"user_{user.id}")
                 emit("joined_user_room", {"user_id": user.id})
         except Exception as e:
-            emit("socket_error", {"message": str(e)})
+            emit("socket_error", {"message": "Internal server error"})
 
     # ================= JOIN TICKET =================
     @socketio.on("join_ticket")
@@ -306,7 +309,7 @@ def register_socket_handlers(socketio):
                 join_room(f"ticket_{ticket.id}")
                 emit("joined_ticket", {"ticket_id": ticket.id})
         except Exception as e:
-            emit("socket_error", {"message": str(e)})
+            emit("socket_error", {"message": "Internal server error"})
 
     # ================= LEAVE TICKET =================
     @socketio.on("leave_ticket")
@@ -360,8 +363,8 @@ def register_socket_handlers(socketio):
 
         except Exception as e:
             db.session.rollback()
-            print("❌ CREATE TICKET ERROR:", str(e))
-            return {"status": "error", "message": str(e)}
+            logger.exception("socket create ticket error")
+            return {"status": "error", "message": "Internal server error"}
 
     # ================= SEND MESSAGE =================
     @socketio.on("send_message")
@@ -415,8 +418,8 @@ def register_socket_handlers(socketio):
 
         except Exception as e:
             db.session.rollback()
-            print("❌ SEND MESSAGE ERROR:", str(e))
-            return {"status": "error", "message": str(e)}
+            logger.exception("socket send message error")
+            return {"status": "error", "message": "Internal server error"}
 
     # ================= EDIT MESSAGE =================
     @socketio.on("edit_message")
@@ -462,8 +465,8 @@ def register_socket_handlers(socketio):
 
         except Exception as e:
             db.session.rollback()
-            print("❌ EDIT MESSAGE ERROR:", str(e))
-            return {"status": "error", "message": str(e)}
+            logger.exception("socket edit message error")
+            return {"status": "error", "message": "Internal server error"}
 
     # ================= DELETE MESSAGE =================
     @socketio.on("delete_message")
@@ -510,8 +513,8 @@ def register_socket_handlers(socketio):
 
         except Exception as e:
             db.session.rollback()
-            print("❌ DELETE MESSAGE ERROR:", str(e))
-            return {"status": "error", "message": str(e)}
+            logger.exception("socket delete message error")
+            return {"status": "error", "message": "Internal server error"}
 
     # ================= GET SUPPORT INBOX =================
     @socketio.on("get_support_inbox")
@@ -533,8 +536,8 @@ def register_socket_handlers(socketio):
                 }
 
         except Exception as e:
-            print("❌ GET SUPPORT INBOX ERROR:", str(e))
-            return {"status": "error", "message": str(e)}
+            logger.exception("socket get support inbox error")
+            return {"status": "error", "message": "Internal server error"}
 
     # ================= GET MESSAGES =================
     @socketio.on("get_messages")
@@ -566,8 +569,8 @@ def register_socket_handlers(socketio):
                 }
 
         except Exception as e:
-            print("❌ GET MESSAGES ERROR:", str(e))
-            return {"status": "error", "message": str(e)}
+            logger.exception("socket get messages error")
+            return {"status": "error", "message": "Internal server error"}
 
     # ================= GET STUDENT TICKETS =================
     @socketio.on("get_student_tickets")
@@ -589,8 +592,8 @@ def register_socket_handlers(socketio):
                 }
 
         except Exception as e:
-            print("❌ GET STUDENT TICKETS ERROR:", str(e))
-            return {"status": "error", "message": str(e)}
+            logger.exception("socket get student tickets error")
+            return {"status": "error", "message": "Internal server error"}
 
     # ================= MARK AS READ =================
     @socketio.on("mark_as_read")
@@ -627,8 +630,8 @@ def register_socket_handlers(socketio):
 
         except Exception as e:
             db.session.rollback()
-            print("❌ MARK AS READ ERROR:", str(e))
-            return {"status": "error", "message": str(e)}
+            logger.exception("socket mark as read error")
+            return {"status": "error", "message": "Internal server error"}
 
     # ================= TYPING INDICATORS =================
     @socketio.on("typing")
@@ -652,7 +655,7 @@ def register_socket_handlers(socketio):
                     include_self=False,
                 )
         except Exception as e:
-            print("❌ TYPING ERROR:", str(e))
+            logger.exception("socket typing error")
 
     @socketio.on("stop_typing")
     def stop_typing(data):
@@ -664,7 +667,7 @@ def register_socket_handlers(socketio):
                 include_self=False,
             )
         except Exception as e:
-            print("❌ STOP TYPING ERROR:", str(e))
+            logger.exception("socket stop typing error")
 
     # ================= CLOSE TICKET =================
     @socketio.on("close_ticket")
@@ -700,4 +703,4 @@ def register_socket_handlers(socketio):
 
         except Exception as e:
             db.session.rollback()
-            print("❌ CLOSE TICKET ERROR:", str(e))
+            logger.exception("socket close ticket error")

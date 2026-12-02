@@ -1,8 +1,8 @@
-from random import randint
 from flask import Blueprint
 from utils.utils import get_response
 from flask_restful import Api, Resource
 from utils.decorators import role_required
+from flask_jwt_extended import get_jwt_identity
 
 from models.user import User
 from models.course import Course
@@ -49,14 +49,19 @@ class CertificateResource(Resource):
         if not found_course:
             return get_response("Course not found", None, 404), 404
         
+        current_username = get_jwt_identity()
         found_student = User.query.filter_by(id=student_id, is_active=True).first()
+        if found_student and found_student.username != current_username:
+            return get_response("Permission denied", None, 403), 403
+
         if not found_student or found_student.active_term <= 0:
             return get_response("Student not found", None, 404), 404
         
         best_score = 0
         completed_at = None
         module_test_progress_total_count = 0
-        reg_number = randint(1000, 9999)
+        # Doimiy (student + kurs bo'yicha bir xil) ro'yxat raqami
+        reg_number = 1000 + (int(found_student.id) * 7919 + int(found_course.id) * 104729) % 9000
         module_list = CourseModule.query.filter_by(course_id=found_course.id, is_active=True).all()
         for module in module_list:
             found_module_test_progress = ModuleTestProgress.query.filter_by(student_id=found_student.id, module_id=module.id, is_completed=True).first()

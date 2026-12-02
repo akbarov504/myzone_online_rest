@@ -4,6 +4,7 @@ from utils.utils import get_response
 from flask_bcrypt import check_password_hash
 from flask_restful import Api, Resource, reqparse
 from flask_jwt_extended import create_access_token
+from models import limiter
 
 auth_parse = reqparse.RequestParser()
 auth_parse.add_argument("username", type=str, required=True, help="Username cannot be blank")
@@ -13,6 +14,7 @@ auth_bp = Blueprint("auth", __name__, url_prefix="/api/auth")
 api = Api(auth_bp)
 
 class AuthResource(Resource):
+    decorators = [limiter.limit("10 per minute")]
 
     def post(self):
         """Auth Login API
