@@ -7,11 +7,13 @@ services:
     env_file: .env
     environment:
       GOOGLE_APPLICATION_CREDENTIALS: /secrets/transcoder_service_account.json
+      CALENDAR_SERVICE_ACCOUNT_FILE: /secrets/service_account.json
     ports:
       - "8080:8080"
     volumes:
       # Google service account fayli image ichiga kirmaydi, serverdan ulanadi
       - ./transcoder_service_account.json:/secrets/transcoder_service_account.json:ro
+      - ./service_account.json:/secrets/service_account.json:ro
     # Host mashinadagi PostgreSQL ga "host.docker.internal" nomi bilan ulanish uchun (Linux uchun ham)
     extra_hosts:
       - "host.docker.internal:host-gateway"

@@ -5,7 +5,7 @@ Flask + Socket.IO (gevent) backend. PostgreSQL loyihadan tashqarida turadi.
 ## Docker bilan ishga tushirish
 ```bash
 cp .env.example .env            # qiymatlarni to'ldiring (SECRET_KEY, JWT_SECRET_KEY, DATABASE_URL)
-# transcoder_service_account.json faylini loyiha papkasiga qo'ying
+# service_account.json va transcoder_service_account.json fayllarini loyiha papkasiga qo'ying
 docker compose up -d --build
 docker compose logs -f app
 ```

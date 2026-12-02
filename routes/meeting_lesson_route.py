@@ -1,4 +1,4 @@
-import pytz, uuid
+import os, pytz, uuid
 from models import db
 from pathlib import Path
 from flask import Blueprint
@@ -17,9 +17,9 @@ from google.oauth2.service_account import Credentials
 time_zone = pytz.timezone("Asia/Tashkent")
 
 SCOPES = ['https://www.googleapis.com/auth/calendar']
-SERVICE_ACCOUNT_FILE = Path(__file__).parent.parent.joinpath("service_account.json")
+SERVICE_ACCOUNT_FILE = os.getenv("CALENDAR_SERVICE_ACCOUNT_FILE") or Path(__file__).parent.parent.joinpath("service_account.json")
 
-credentials = Credentials.from_service_account_file(SERVICE_ACCOUNT_FILE, scopes=SCOPES, subject="info@myzone-edu.uz")
+credentials = Credentials.from_service_account_file(SERVICE_ACCOUNT_FILE, scopes=SCOPES, subject=os.getenv("CALENDAR_SUBJECT_EMAIL", "info@myzone-edu.uz"))
 service = build('calendar', 'v3', credentials=credentials)
 
 meeting_lesson_bp = Blueprint("meeting_lesson", __name__, url_prefix="/api/meeting_lesson")
