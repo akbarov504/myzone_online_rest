@@ -14,7 +14,7 @@ auth_bp = Blueprint("auth", __name__, url_prefix="/api/auth")
 api = Api(auth_bp)
 
 class AuthResource(Resource):
-    decorators = [limiter.limit("50 per minute")]
+    decorators = [limiter.limit("200 per minute")]
 
     def post(self):
         """Auth Login API
