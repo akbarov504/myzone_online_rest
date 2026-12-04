@@ -1,3 +1,4 @@
+import os
 from flask_bcrypt import Bcrypt
 from flask_limiter import Limiter
 from flask_migrate import Migrate
@@ -9,4 +10,4 @@ db = SQLAlchemy()
 bcrypt = Bcrypt()
 jwt = JWTManager()
 migrate = Migrate()
-limiter = Limiter(key_func=get_remote_address, default_limits=["600 per hour"])
+limiter = Limiter(key_func=get_remote_address, default_limits=[os.getenv("RATE_LIMIT_DEFAULT", "6000 per hour")])

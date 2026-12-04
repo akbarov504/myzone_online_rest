@@ -57,6 +57,11 @@ from routes.analytics_route import analytics_bp
 # ============================================================
 app = Flask(__name__)
 
+# Nginx orqasida haqiqiy klient IP sini X-Forwarded-For dan olish.
+# Busiz rate limit hamma foydalanuvchini bitta IP (127.0.0.1) deb hisoblaydi.
+from werkzeug.middleware.proxy_fix import ProxyFix
+app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
+
 # ============================================================
 # CONFIGURATION
 # ============================================================
