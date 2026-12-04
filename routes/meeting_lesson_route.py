@@ -20,7 +20,11 @@ SCOPES = ['https://www.googleapis.com/auth/calendar']
 SERVICE_ACCOUNT_FILE = os.getenv("CALENDAR_SERVICE_ACCOUNT_FILE") or Path(__file__).parent.parent.joinpath("service_account.json")
 
 credentials = Credentials.from_service_account_file(SERVICE_ACCOUNT_FILE, scopes=SCOPES, subject=os.getenv("CALENDAR_SUBJECT_EMAIL", "info@myzone-edu.uz"))
-service = build('calendar', 'v3', credentials=credentials)
+import httplib2
+import google_auth_httplib2
+# Timeout: Google API javob bermasa so'rov abadiy osilib qolmasligi uchun
+_http = google_auth_httplib2.AuthorizedHttp(credentials, http=httplib2.Http(timeout=15))
+service = build('calendar', 'v3', http=_http)
 
 meeting_lesson_bp = Blueprint("meeting_lesson", __name__, url_prefix="/api/meeting_lesson")
 api = Api(meeting_lesson_bp)

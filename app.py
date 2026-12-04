@@ -104,6 +104,13 @@ app.config.update(
     RATELIMIT_STRATEGY="moving-window",
 )
 
+if app.config["SQLALCHEMY_DATABASE_URI"].startswith("postgres"):
+    # DB ulanishi/so'rovi osilib qolsa butun serverni ushlab turmasligi uchun
+    app.config["SQLALCHEMY_ENGINE_OPTIONS"]["connect_args"] = {
+        "connect_timeout": 10,
+        "options": "-c statement_timeout=30000 -c idle_in_transaction_session_timeout=60000",
+    }
+
 CORS_ORIGINS = [o.strip() for o in os.getenv("CORS_ORIGINS", "*").split(",") if o.strip()]
 
 # ============================================================
@@ -213,6 +220,50 @@ with app.app_context():
     super_admin_create()
 
 # ============================================================
+# DIAGNOSTIKA: osilib qolgan so'rovlarni va event loop bloklanishini topish
+# ============================================================
+import time
+import itertools
+import gevent
+from flask import g, request
+
+_inflight = {}
+_rid_counter = itertools.count(1)
+SLOW_REQUEST_SECONDS = float(os.getenv("SLOW_REQUEST_SECONDS", "3"))
+
+@app.before_request
+def _track_request_start():
+    g._rid = next(_rid_counter)
+    _inflight[g._rid] = (time.time(), request.method, request.path)
+
+@app.teardown_request
+def _track_request_end(exc):
+    started = _inflight.pop(getattr(g, "_rid", None), None)
+    if started:
+        duration = time.time() - started[0]
+        if duration >= SLOW_REQUEST_SECONDS:
+            app.logger.warning("SLOW REQUEST %.1fs %s %s", duration, started[1], started[2])
+
+def _watchdog():
+    """Har 5 soniyada: event loop kechikishi, 15s dan uzoq davom etayotgan so'rovlar, DB pool holati."""
+    while True:
+        t0 = time.monotonic()
+        gevent.sleep(5)
+        lag = time.monotonic() - t0 - 5
+        if lag > 1:
+            app.logger.warning("EVENT LOOP BLOCKED for %.1fs", lag)
+
+        now = time.time()
+        stuck = [(round(now - t), m, p) for t, m, p in list(_inflight.values()) if now - t > 15]
+        if stuck:
+            try:
+                with app.app_context():
+                    pool = db.engine.pool.status()
+            except Exception as e:
+                pool = f"pool status error: {e}"
+            app.logger.warning("STUCK REQUESTS (%d): %s | DB pool: %s", len(stuck), stuck[:10], pool)
+
+# ============================================================
 # HEALTH CHECK
 # ============================================================
 @app.route("/health")
@@ -228,6 +279,7 @@ def health():
 if __name__ == "__main__":
     from pollings.transcoder_polling import resume_pending_transcodes
     resume_pending_transcodes(app)
+    gevent.spawn(_watchdog)
 
     port = int(os.getenv("PORT", "8080"))
     app.logger.info("My Zone Online backend starting on 0.0.0.0:%s", port)
